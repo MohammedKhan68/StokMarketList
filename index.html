@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>5% Rotation – Live Watchlist</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #0d1117;
+      --bg-card: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #2f81f7;
+      --positive: #3fb950;
+      --negative: #f85149;
+      --table-row-alt: #151a21;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #111827 0, #020409 55%);
+      color: var(--text);
+      padding: 24px;
+    }
+    .page {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    header h1 {
+      font-size: 1.5rem;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    header h1 span.logo {
+      display: inline-flex;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--accent);
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: white;
+    }
+    header .goal {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 0.75rem;
+      gap: 6px;
+      color: var(--muted);
+    }
+    .pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+    .card {
+      background: var(--bg-card);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 18px 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 0 0 1px rgba(1, 4, 9, 0.4);
+    }
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+    }
+    .card p {
+      margin: 6px 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .table-wrapper {
+      overflow-x: auto;
+      margin-top: 6px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+      min-width: 700px;
+    }
+    thead {
+      background: #111620;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      text-align: right;
+    }
+    th:first-child, td:first-child { text-align: center; }
+    th:nth-child(2), td:nth-child(2),
+    th:nth-child(3), td:nth-child(3) {
+      text-align: left;
+    }
+    tbody tr:nth-child(odd) {
+      background: var(--table-row-alt);
+    }
+    tbody tr:hover {
+      background: #1c212a;
+    }
+    .ticker {
+      font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.8rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .percent-pos { color: var(--positive); }
+    .percent-neg { color: var(--negative); }
+    .loading {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    footer {
+      margin-top: 18px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div>
+        <h1>
+          <span class="logo">5%</span>
+          Rotation – Live Watchlist
+        </h1>
+        <div class="goal">
+          Live snapshot of selected US stocks for 5% per-trade rotation.
+        </div>
+      </div>
+      <div class="pill">
+        <span class="pill-dot"></span>
+        Data: Alpha Vantage (refreshed on page load)
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="card-title">
+        <span>Instructions</span>
+      </div>
+      <p>
+        This page fetches the latest quote for your watchlist every time you open or refresh it.
+        Use it to quickly see which stocks are dipping or rising towards your +5% target.
+      </p>
+      <p class="loading" id="status">
+        Loading latest prices...
+      </p>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>Watchlist (live)</span>
+        <span class="pill">
+          <span class="pill-dot"></span>
+          Non-bank · Non-liquor · Non-entertainment
+        </span>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Ticker</th>
+              <th>Company</th>
+              <th>Current Price ($)</th>
+              <th>Change ($)</th>
+              <th>Change %</th>
+              <th>Last Updated</th>
+            </tr>
+          </thead>
+          <tbody id="stock-table-body">
+            <!-- Rows will be filled by JavaScript -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <span>Edit tickers or API key directly in <code>index.html</code>.</span>
+      <span>Host this file on GitHub Pages for a permanent live link.</span>
+    </footer>
+  </div>
+
+  <script>
+    // ===== CONFIGURATION =====
+    const API_KEY = "V7QK5U91NOWXZLK9"; // <- replace with your key
+    const TICKERS = [
+      { symbol: "META", name: "Meta Platforms Inc" },
+      { symbol: "AAPL", name: "Apple Inc" },
+      { symbol: "MSFT", name: "Microsoft Corp" },
+      { symbol: "GOOGL", name: "Alphabet Inc (Class A)" },
+      { symbol: "AMZN", name: "Amazon.com Inc" },
+      { symbol: "NVDA", name: "NVIDIA Corp" },
+      { symbol: "TSLA", name: "Tesla Inc" },
+      { symbol: "CRM",  name: "Salesforce Inc" },
+      { symbol: "SHOP", name: "Shopify Inc" },
+      { symbol: "ADBE", name: "Adobe Inc" }
+    ];
+
+    const statusEl = document.getElementById("status");
+    const tbody = document.getElementById("stock-table-body");
+
+    async function fetchQuote(symbol) {
+      const url =
+        `https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${encodeURIComponent(symbol)}&apikey=${API_KEY}`;
+
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(`HTTP error ${res.status}`);
+      }
+      const data = await res.json();
+      const quote = data["Global Quote"] || {};
+      // Expected keys from Alpha Vantage GLOBAL_QUOTE
+      return {
+        price: parseFloat(quote["05. price"]),
+        change: parseFloat(quote["09. change"]),
+        changePercent: parseFloat((quote["10. change percent"] || "0").replace("%", "")),
+        latestTradingDay: quote["07. latest trading day"] || ""
+      };
+    }
+
+    function formatNumber(value, decimals = 2) {
+      if (value === null || value === undefined || Number.isNaN(value)) return "-";
+      return value.toFixed(decimals);
+    }
+
+    async function loadData() {
+      statusEl.textContent = "Loading latest prices...";
+      tbody.innerHTML = "";
+
+      let index = 1;
+      for (const { symbol, name } of TICKERS) {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${index}</td>
+          <td class="ticker">${symbol}</td>
+          <td>${name}</td>
+          <td>...</td>
+          <td>...</td>
+          <td>...</td>
+          <td>...</td>
+        `;
+        tbody.appendChild(row);
+
+        try {
+          const quote = await fetchQuote(symbol);
+
+          const priceCell = row.children[3];
+          const changeCell = row.children[4];
+          const changePctCell = row.children[5];
+          const timeCell = row.children[6];
+
+          priceCell.textContent = formatNumber(quote.price, 2);
+
+          const changeClass =
+            quote.change > 0 ? "percent-pos" :
+            quote.change < 0 ? "percent-neg" : "";
+
+          changeCell.textContent = formatNumber(quote.change, 2);
+          changeCell.className = changeClass;
+
+          changePctCell.textContent =
+            (quote.changePercent > 0 ? "+" : "") + formatNumber(quote.changePercent, 2) + "%";
+          changePctCell.className = changeClass;
+
+          timeCell.textContent = quote.latestTradingDay || "-";
+        } catch (err) {
+          row.children[3].textContent = "ERR";
+          row.children[4].textContent = "-";
+          row.children[5].textContent = "-";
+          row.children[6].textContent = "API error";
+          console.error(symbol, err);
+        }
+
+        index++;
+      }
+
+      statusEl.textContent = "Data loaded.";
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
